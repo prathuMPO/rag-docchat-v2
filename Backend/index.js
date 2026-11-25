@@ -152,6 +152,12 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
       return res.status(400).json({ error: "Please choose a file" });
     }
 
+    // 2. Is it a type we accept?
+    const types = ["text/plain"];
+    if (!types.includes(file.mimetype)) {
+      return res.status(415).json({ error: "Please upload text file only." });
+    }
+
     const text = req.file.buffer.toString("utf8");
     if (text.trim() === "") {
       return res.status(400).json({ error: "The file is empty" });
