@@ -1,6 +1,7 @@
 /** @format */
 
 const express = require("express");
+const { PDFParse } = require("pdf-parse");
 const multer = require("multer");
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -153,16 +154,29 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
     }
 
     // 2. Is it a type we accept?
-    const types = ["text/plain"];
+    const types = ["text/plain", "application/pdf"];
     if (!types.includes(file.mimetype)) {
       return res.status(415).json({ error: "Please upload text file only." });
     }
 
-    const text = req.file.buffer.toString("utf8");
+    let text;
+
+    if (file.mimetype === "application/pdf") {
+      const parser = new PDFParse({ data: file.buffer }); // before try → both rooms can see it
+
+      try {
+        const result = await parser.getText({ pageJoiner: "" });
+        text = result.text; // fill the outside box
+      } finally {
+        await parser.destroy(); // runs no matter what
+      }
+    } else {
+      text = req.file.buffer.toString("utf8");
+    }
+
     if (text.trim() === "") {
       return res.status(400).json({ error: "The file is empty" });
     }
-
     const count = await storeDocument(text);
     res.json({
       message: "Document stored",
@@ -174,7 +188,6 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
     res.status(500).json({ error: "Failed to store document" });
   }
 });
-
 app.listen(PORT, (err) => {
   if (err) {
     console.log("Server failed to start:", err.message);

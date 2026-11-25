@@ -122,11 +122,11 @@ function App() {
             <button onClick={uploadDoc} disabled={loading}>
               {loading ? "Uploading..." : "Upload"}
             </button>
-            <p className="or">— or upload a .txt file —</p>
+            <p className="or">— or upload a .txt or .pdf file —</p>
 
             <input
               type="file"
-              accept=".txt"
+              accept=".txt,.pdf"
               onChange={(e) => setFile(e.target.files[0])}
             />
             <button onClick={uploadFile} disabled={loading}>
