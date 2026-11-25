@@ -25,13 +25,27 @@ const PORT = 3000;
 
 let vectorStore = [];
 
-function chunkText(text) {
-  text = text.replaceAll("\r\n", "\n");
-  return text
-    .split("\n\n")
-    .map((chunk) => chunk.trim())
-    .filter((chunk) => chunk !== "");
+function chunkText(text, size = 150, overlap = 30) {
+  text = text.replace(/\s+/g, " ").trim();
+  const chunks = [];
+  const words = text.split(" ");
+
+  let start = 0;
+  while (start < words.length) {
+    const chunkedWords = words.slice(start, start + size).join(" ");
+    chunks.push(chunkedWords);
+
+    if (start + size >= words.length) {
+      break;
+    } else {
+      start += size - overlap;
+    }
+  }
+
+  return chunks;
 }
+
+
 
 async function getEmbedding(text) {
   const model = genAI.getGenerativeModel({ model: "gemini-embedding-001" });
