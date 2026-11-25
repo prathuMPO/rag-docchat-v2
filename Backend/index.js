@@ -188,6 +188,16 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
     res.status(500).json({ error: "Failed to store document" });
   }
 });
+
+app.use((err, req, res, next) => {
+  console.log(err);
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({ error: "File too large (max 5 MB)" });
+  } else {
+    return res.status(500).json({ error: "SOmething went wrong!!" });
+  }
+});
+
 app.listen(PORT, (err) => {
   if (err) {
     console.log("Server failed to start:", err.message);
