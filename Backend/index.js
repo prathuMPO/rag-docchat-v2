@@ -7,6 +7,8 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 },
 });
+const mongoose = require("mongoose");
+
 const app = express();
 const cors = require("cors");
 
@@ -16,14 +18,24 @@ require("dotenv").config();
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-// const mongoose = require("mongoose");
-
 app.use(express.json());
 app.use(cors());
 
 const PORT = 3000;
 
-let vectorStore = [];
+mongoose
+  .connect(process.env.MONGO_URI)
+  .then(() => console.log("Conneted to MongoDB"))
+  .catch((err) => console.log(`MongoDB connection error:`, err));
+
+const chunksScehma = new mongoose.Schema({
+  text: { type: String, required: true },
+  embedding: { type: [Number], required: true },
+});
+
+let Chunk = mongoose.model("Chunk", chunksScehma);
+
+// let vectorStore = [];
 
 function chunkText(text, size = 150, overlap = 30) {
   text = text.replace(/\s+/g, " ").trim();
@@ -44,8 +56,6 @@ function chunkText(text, size = 150, overlap = 30) {
 
   return chunks;
 }
-
-
 
 async function getEmbedding(text) {
   const model = genAI.getGenerativeModel({ model: "gemini-embedding-001" });
@@ -70,8 +80,8 @@ function cosineSimilarity(a, b) {
   return dot / (Math.sqrt(sumA) * Math.sqrt(sumB));
 }
 
-function findMostRelevant(questionEmbedding, topK = 3) {
-  const scoreVector = vectorStore.map((item) => ({
+function findMostRelevant(questionEmbedding, chunks, topK = 3) {
+  const scoreVector = chunks.map((item) => ({
     text: item.text,
     score: cosineSimilarity(questionEmbedding, item.embedding),
   }));
@@ -82,17 +92,18 @@ function findMostRelevant(questionEmbedding, topK = 3) {
 }
 
 async function storeDocument(text) {
-  vectorStore = [];
+  await Chunk.deleteMany({});
 
   const chunks = chunkText(text);
+  let docs = [];
   for (const chunk of chunks) {
     const embedding = await getEmbedding(chunk);
-    vectorStore.push({ text: chunk, embedding: embedding });
+    docs.push({ text: chunk, embedding: embedding });
   }
 
-  const totalChunks = chunks.length;
+  await Chunk.insertMany(docs);
 
-  return totalChunks;
+  return docs.length;
 }
 
 app.post("/upload", async (req, res) => {
@@ -125,12 +136,14 @@ app.post("/ask", async (req, res) => {
       return res.status(400).json({ error: "Please provide Question:" });
     }
 
-    if (vectorStore.length === 0) {
+    const allChunks = await Chunk.find();
+
+    if (allChunks.length === 0) {
       return res.status(400).json({ error: "Upload a document first" });
     }
 
     const embeddedQuestion = await getEmbedding(question);
-    const topChunks = findMostRelevant(embeddedQuestion, topK);
+    const topChunks = findMostRelevant(embeddedQuestion, allChunks, topK);
 
     const context = topChunks.map((item) => item.text).join("\n\n");
 
