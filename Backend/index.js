@@ -66,31 +66,6 @@ async function getEmbedding(text) {
   return embeddedText;
 }
 
-function cosineSimilarity(a, b) {
-  let dot = 0;
-  let sumA = 0;
-  let sumB = 0;
-
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    sumA += a[i] * a[i];
-    sumB += b[i] * b[i];
-  }
-
-  return dot / (Math.sqrt(sumA) * Math.sqrt(sumB));
-}
-
-function findMostRelevant(questionEmbedding, chunks, topK = 3) {
-  const scoreVector = chunks.map((item) => ({
-    text: item.text,
-    score: cosineSimilarity(questionEmbedding, item.embedding),
-  }));
-
-  scoreVector.sort((a, b) => b.score - a.score);
-
-  return scoreVector.slice(0, topK);
-}
-
 async function storeDocument(text) {
   await Chunk.deleteMany({});
 
@@ -120,9 +95,6 @@ app.post("/upload", async (req, res) => {
   }
 });
 
-// console.log(cosineSimilarity([1, 0], [0, 1])); // expect 0
-// console.log(cosineSimilarity([1, 2], [2, 4])); // expect ~1
-
 app.post("/ask", async (req, res) => {
   try {
     const { question, topK } = req.body;
@@ -136,14 +108,27 @@ app.post("/ask", async (req, res) => {
       return res.status(400).json({ error: "Please provide Question:" });
     }
 
-    const allChunks = await Chunk.find();
-
-    if (allChunks.length === 0) {
+    if ((await Chunk.countDocuments()) === 0) {
       return res.status(400).json({ error: "Upload a document first" });
     }
 
     const embeddedQuestion = await getEmbedding(question);
-    const topChunks = findMostRelevant(embeddedQuestion, allChunks, topK);
+    const k = topK ?? 3;
+
+    const topChunks = await Chunk.aggregate([
+      {
+        $vectorSearch: {
+          index: "vector_index", // must match the name in Atlas exactly
+          path: "embedding", // the field to search
+          queryVector: embeddedQuestion,
+          numCandidates: k * 20, // how many to look at before choosing the best k
+          limit: k, // how many to return
+        },
+      },
+      {
+        $project: { _id: 0, text: 1, score: { $meta: "vectorSearchScore" } },
+      },
+    ]);
 
     const context = topChunks.map((item) => item.text).join("\n\n");
 
@@ -152,11 +137,7 @@ app.post("/ask", async (req, res) => {
     const prompt = `You are a helpful assistant. Answer the question using ONLY the context below.
 If the answer is not in the context, say "I don't know based on the document."
 
-Context:
-${context}
-
-
-
+Context:${context}
 Question: ${question}`;
 
     const result = await model.generateContent(prompt);
