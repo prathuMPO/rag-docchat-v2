@@ -97,7 +97,7 @@ app.post("/upload", async (req, res) => {
 
 app.post("/ask", async (req, res) => {
   try {
-    const { question, topK } = req.body;
+    const { question, topK, source } = req.body;
     if (topK !== undefined && (!Number.isInteger(topK) || topK <= 0)) {
       return res
         .status(400)
@@ -115,16 +115,20 @@ app.post("/ask", async (req, res) => {
     const embeddedQuestion = await getEmbedding(question);
     const k = topK ?? 3;
 
+    const searchOptions = {
+      index: "vector_index", // must match the name in Atlas exactly
+      path: "embedding", // the field to search
+      queryVector: embeddedQuestion,
+      numCandidates: k * 20, // how many to look at before choosing the best k
+      limit: k, // how many to return
+    };
+
+    if (source) {
+      searchOptions.filter = { source }; // decide BEFORE the aggregate
+    }
+
     const topChunks = await Chunk.aggregate([
-      {
-        $vectorSearch: {
-          index: "vector_index", // must match the name in Atlas exactly
-          path: "embedding", // the field to search
-          queryVector: embeddedQuestion,
-          numCandidates: k * 20, // how many to look at before choosing the best k
-          limit: k, // how many to return
-        },
-      },
+      { $vectorSearch: searchOptions },
       {
         $project: {
           _id: 0,

@@ -18,6 +18,7 @@ function App() {
   const [ansLoading, setAnsLoading] = useState(false);
   const [file, setFile] = useState(null);
   const [documents, setDocuments] = useState([]);
+  const [selectedSource, setSelectedSource] = useState("");
 
   useEffect(() => {
     loadDocuments();
@@ -106,6 +107,7 @@ function App() {
         body: JSON.stringify({
           topK: topK === "" ? undefined : Number(topK),
           question: question,
+          source: selectedSource === "" ? undefined : selectedSource,
         }),
       });
       const data = await res.json();
@@ -138,6 +140,7 @@ function App() {
         setError(data.error); // the backend's real message
         return;
       }
+      if (source === selectedSource) setSelectedSource("");
       loadDocuments();
     } catch (err) {
       setError("Couldn'tdelete the file");
@@ -202,6 +205,18 @@ function App() {
 
           <div className="card">
             <h2>2. Ask a question</h2>
+            <select
+              className="source-select"
+              value={selectedSource}
+              onChange={(e) => setSelectedSource(e.target.value)}
+            >
+              <option value="">All documents</option>
+              {documents.map((item) => (
+                <option key={item.source} value={item.source}>
+                  {item.source}
+                </option>
+              ))}
+            </select>
             <div className="ask-row">
               <input
                 type="text"

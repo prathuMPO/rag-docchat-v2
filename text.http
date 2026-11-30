@@ -56,3 +56,48 @@ Content-Type: application/json
 ###
 DELETE http://localhost:3000/documents/planets.pdf
 Content-Type: application/json
+
+
+### 8. Filter: only planets.txt
+POST http://localhost:3000/ask
+Content-Type: application/json
+
+{
+  "question": "Which planet could float in water?",
+  "source": "planets.txt"
+}
+
+### 9. No filter: search all files
+POST http://localhost:3000/ask
+Content-Type: application/json
+
+{
+  "question": "Which planet could float in water?"
+}
+
+### 10. Filter: only the solar guide
+POST http://localhost:3000/ask
+Content-Type: application/json
+
+{
+  "question": "How tall is Olympus Mons?",
+  "source": "solar-system-guide.pdf"
+}
+
+### 11. Filter to the WRONG file
+POST http://localhost:3000/ask
+Content-Type: application/json
+
+{
+  "question": "How tall is Olympus Mons?",
+  "source": "planets.txt"
+}
+
+### 12. Filter to a file that doesn't exist
+POST http://localhost:3000/ask
+Content-Type: application/json
+
+{
+  "question": "Which planet could float in water?",
+  "source": "nope.pdf"
+}
