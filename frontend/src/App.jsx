@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import "./App.css";
+import { useEffect } from "react";
 
 function App() {
   const [doc, setDoc] = useState("");
@@ -16,6 +17,28 @@ function App() {
   const [sources, setSources] = useState([]);
   const [ansLoading, setAnsLoading] = useState(false);
   const [file, setFile] = useState(null);
+  const [documents, setDocuments] = useState([]);
+
+  useEffect(() => {
+    loadDocuments();
+  }, []);
+
+  const loadDocuments = async () => {
+    try {
+      const res = await fetch("http://localhost:3000/documents");
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error); // the backend's real message
+        return;
+      }
+
+      setDocuments(data.documents);
+    } catch (err) {
+      setError("Couldn't recive the data");
+    }
+  };
 
   const uploadDoc = async () => {
     setError("");
@@ -36,6 +59,7 @@ function App() {
 
       setMessage(data.message);
       setChunkCount(data.chunks);
+      loadDocuments();
     } catch (err) {
       setError("Couldn't reach the server. Is the backend running?");
     } finally {
@@ -63,6 +87,7 @@ function App() {
 
       setMessage(data.message);
       setChunkCount(data.chunks);
+      loadDocuments();
     } catch (err) {
       setError("Couldn't reach the server. Is the backend running?");
     } finally {
@@ -137,6 +162,14 @@ function App() {
                 {message} — {chunkCount} chunks ready.
               </p>
             )}
+            <ul className="doc-list">
+              {documents.map((item) => (
+                <li key={item.source}>
+                  {item.source} — {item.chunks} chunk
+                  {item.chunks === 1 ? "" : "s"}
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="card">
@@ -160,7 +193,7 @@ function App() {
             </div>
             <button
               onClick={askQuestion}
-              disabled={ansLoading || chunkCount === 0}
+              disabled={ansLoading || documents.length === 0}
             >
               {ansLoading ? "Retrieving..." : "Ask"}
             </button>
@@ -181,10 +214,13 @@ function App() {
                 <p className="answer">{answer}</p>
                 <h3 className="sources-title">Sources</h3>
                 <ul className="sources">
-                  {sources.map((source, i) => (
+                  {sources.map((chunk, i) => (
                     <li key={i} className="source">
-                      <span className="score">{source.score.toFixed(2)}</span>
-                      <span>{source.text}</span>
+                      <span className="score">{chunk.score.toFixed(2)}</span>
+                      <div>
+                        <div className="source-file">{chunk.source}</div>
+                        <span>{chunk.text}</span>
+                      </div>
                     </li>
                   ))}
                 </ul>

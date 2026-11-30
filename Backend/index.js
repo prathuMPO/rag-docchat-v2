@@ -31,9 +31,10 @@ mongoose
 const chunksScehma = new mongoose.Schema({
   text: { type: String, required: true },
   embedding: { type: [Number], required: true },
+  source: { type: String, required: true },
 });
 
-let Chunk = mongoose.model("Chunk", chunksScehma);
+const Chunk = mongoose.model("Chunk", chunksScehma);
 
 // let vectorStore = [];
 
@@ -66,14 +67,13 @@ async function getEmbedding(text) {
   return embeddedText;
 }
 
-async function storeDocument(text) {
-  await Chunk.deleteMany({});
-
+async function storeDocument(text, source) {
+  await Chunk.deleteMany({ source });
   const chunks = chunkText(text);
   let docs = [];
   for (const chunk of chunks) {
     const embedding = await getEmbedding(chunk);
-    docs.push({ text: chunk, embedding: embedding });
+    docs.push({ text: chunk, embedding: embedding, source: source });
   }
 
   await Chunk.insertMany(docs);
@@ -88,7 +88,7 @@ app.post("/upload", async (req, res) => {
       return res.status(400).json({ error: "Please provide some text" });
     }
 
-    const count = await storeDocument(text);
+    const count = await storeDocument(text, source);
     res.json({ message: "Document Stored", chunks: count });
   } catch (err) {
     res.status(500).json({ error: "Failed to get Embedding" });
@@ -126,7 +126,12 @@ app.post("/ask", async (req, res) => {
         },
       },
       {
-        $project: { _id: 0, text: 1, score: { $meta: "vectorSearchScore" } },
+        $project: {
+          _id: 0,
+          text: 1,
+          score: { $meta: "vectorSearchScore" },
+          source: 1,
+        },
       },
     ]);
 
@@ -185,7 +190,7 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
     if (text.trim() === "") {
       return res.status(400).json({ error: "The file is empty" });
     }
-    const count = await storeDocument(text);
+    const count = await storeDocument(text, file.originalname);
     res.json({
       message: "Document stored",
       chunks: count,
@@ -194,6 +199,20 @@ app.post("/upload-file", upload.single("file"), async (req, res) => {
   } catch (err) {
     console.log("error", err);
     res.status(500).json({ error: "Failed to store document" });
+  }
+});
+
+app.get("/documents", async (req, res) => {
+  try {
+    const documents = await Chunk.aggregate([
+      { $group: { _id: "$source", chunks: { $sum: 1 } } },
+      { $project: { _id: 0, source: "$_id", chunks: 1 } },
+      { $sort: { source: 1 } },
+    ]);
+
+    res.json({ documents });
+  } catch (err) {
+    return res.status(500).json({ error: "Failed to show stored docs" });
   }
 });
 
