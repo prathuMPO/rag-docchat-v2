@@ -124,6 +124,26 @@ function App() {
     }
   };
 
+  const deleteDocument = async (source) => {
+    try {
+      const res = await fetch(
+        `http://localhost:3000/documents/${encodeURIComponent(source)}`,
+        {
+          method: "DELETE",
+        },
+      );
+      const data = await res.json();
+
+      if (!res.ok) {
+        setError(data.error); // the backend's real message
+        return;
+      }
+      loadDocuments();
+    } catch (err) {
+      setError("Couldn'tdelete the file");
+    }
+  };
+
   return (
     <div className="container">
       <header className="header">
@@ -165,8 +185,16 @@ function App() {
             <ul className="doc-list">
               {documents.map((item) => (
                 <li key={item.source}>
-                  {item.source} — {item.chunks} chunk
-                  {item.chunks === 1 ? "" : "s"}
+                  <span>
+                    {item.source} — {item.chunks} chunk
+                    {item.chunks === 1 ? "" : "s"}
+                  </span>
+                  <button
+                    className="delete-btn"
+                    onClick={() => deleteDocument(item.source)}
+                  >
+                    ✕
+                  </button>
                 </li>
               ))}
             </ul>

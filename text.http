@@ -53,3 +53,6 @@ Content-Type: application/json
   "question": "What is a black hole?",
   "topK": 2.5
 }
+###
+DELETE http://localhost:3000/documents/planets.pdf
+Content-Type: application/json

@@ -216,6 +216,25 @@ app.get("/documents", async (req, res) => {
   }
 });
 
+app.delete("/documents/:source", async (req, res) => {
+  try {
+    const { source } = req.params;
+    const result = await Chunk.deleteMany({ source });
+
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ error: "Document not found" });
+    } else {
+      return res.json({
+        message: "Document Deleted",
+        deleted: result.deletedCount,
+      });
+    }
+  } catch (error) {
+    console.log("Error:", error);
+    return res.status(500).json({ error: "Something went wrong" });
+  }
+});
+
 app.use((err, req, res, next) => {
   console.log(err);
   if (err.code === "LIMIT_FILE_SIZE") {

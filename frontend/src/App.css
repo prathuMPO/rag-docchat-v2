@@ -289,6 +289,33 @@ input[type="file"]::file-selector-button:hover {
   border-radius: 6px;
 }
 
+.doc-list li {
+  display: flex;
+  justify-content: space-between; /* text left, ✕ right */
+  align-items: center;
+  gap: 8px;
+}
+
+.doc-list .delete-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #f87171;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1;
+  border-radius: 4px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.doc-list .delete-btn:hover {
+  background: rgba(248, 113, 113, 0.12);
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
 /* Small screens: stack the panels */
 @media (max-width: 860px) {
   .layout {
