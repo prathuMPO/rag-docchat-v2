@@ -1,9 +1,10 @@
 /** @format */
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import "./App.css";
-import { useEffect } from "react";
+
+const API = import.meta.env.VITE_API_URL;
 
 function App() {
   const [doc, setDoc] = useState("");
@@ -26,7 +27,7 @@ function App() {
 
   const loadDocuments = async () => {
     try {
-      const res = await fetch("http://localhost:3000/documents");
+      const res = await fetch(`${API}/documents`);
 
       const data = await res.json();
 
@@ -46,7 +47,7 @@ function App() {
     setLoading(true);
 
     try {
-      const res = await fetch("http://localhost:3000/upload", {
+      const res = await fetch(`${API}/upload`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: doc }),
@@ -75,7 +76,7 @@ function App() {
       const formData = new FormData();
       formData.append("file", file);
 
-      const res = await fetch("http://localhost:3000/upload-file", {
+      const res = await fetch(`${API}/upload-file`, {
         method: "POST",
         body: formData,
       });
@@ -101,7 +102,7 @@ function App() {
     setAnsLoading(true);
 
     try {
-      const res = await fetch("http://localhost:3000/ask", {
+      const res = await fetch(`${API}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -129,7 +130,7 @@ function App() {
   const deleteDocument = async (source) => {
     try {
       const res = await fetch(
-        `http://localhost:3000/documents/${encodeURIComponent(source)}`,
+        `${API}/documents/${encodeURIComponent(source)}`,
         {
           method: "DELETE",
         },

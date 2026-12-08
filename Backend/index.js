@@ -21,11 +21,11 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 app.use(express.json());
 app.use(cors());
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 mongoose
   .connect(process.env.MONGO_URI)
-  .then(() => console.log("Conneted to MongoDB"))
+  .then(() => console.log("Connected to MongoDB"))
   .catch((err) => console.log(`MongoDB connection error:`, err));
 
 const chunksScehma = new mongoose.Schema({
@@ -35,8 +35,6 @@ const chunksScehma = new mongoose.Schema({
 });
 
 const Chunk = mongoose.model("Chunk", chunksScehma);
-
-// let vectorStore = [];
 
 function chunkText(text, size = 150, overlap = 30) {
   text = text.replace(/\s+/g, " ").trim();
@@ -88,7 +86,7 @@ app.post("/upload", async (req, res) => {
       return res.status(400).json({ error: "Please provide some text" });
     }
 
-    const count = await storeDocument(text, source);
+    const count = await storeDocument(text, "Pasted text");
     res.json({ message: "Document Stored", chunks: count });
   } catch (err) {
     res.status(500).json({ error: "Failed to get Embedding" });
@@ -244,7 +242,7 @@ app.use((err, req, res, next) => {
   if (err.code === "LIMIT_FILE_SIZE") {
     return res.status(413).json({ error: "File too large (max 5 MB)" });
   } else {
-    return res.status(500).json({ error: "SOmething went wrong!!" });
+    return res.status(500).json({ error: "Something went wrong!!" });
   }
 });
 
