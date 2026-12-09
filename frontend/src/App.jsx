@@ -20,12 +20,15 @@ function App() {
   const [file, setFile] = useState(null);
   const [documents, setDocuments] = useState([]);
   const [selectedSource, setSelectedSource] = useState("");
+  const [waking, setWaking] = useState(false);
 
   useEffect(() => {
     loadDocuments();
   }, []);
 
   const loadDocuments = async () => {
+    const timer = setTimeout(() => setWaking(true), 3000); // slow? show message after 3s
+
     try {
       const res = await fetch(`${API}/documents`);
 
@@ -39,6 +42,9 @@ function App() {
       setDocuments(data.documents);
     } catch (err) {
       setError("Couldn't recive the data");
+    } finally {
+      clearTimeout(timer); // fast response? cancel the timer, the message never shows
+      setWaking(false); // slow response? hide the message now
     }
   };
 
@@ -153,6 +159,12 @@ function App() {
       <header className="header">
         <h1>Talk with your documents</h1>
         <p className="subtitle">
+          {waking && (
+            <div className="waking">
+              ⏳ Waking up the server… The free server sleeps when nobody uses
+              it, so the first load can take up to a minute.
+            </div>
+          )}
           Upload text, ask questions, and get answers grounded only in your
           document.
         </p>
