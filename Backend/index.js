@@ -10,6 +10,22 @@ const upload = multer({
 const mongoose = require("mongoose");
 
 const app = express();
+app.set("trust proxy", 1);
+
+const rateLimit = require("express-rate-limit");
+
+const askLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  limit: 20, // 20 questions per IP per window
+  message: { error: "Too many questions. Please wait a few minutes." },
+});
+
+const uploadLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  limit: 5, // 5 uploads per IP per hour
+  message: { error: "Upload limit reached. Please try again later." },
+});
+
 const cors = require("cors");
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
@@ -79,7 +95,7 @@ async function storeDocument(text, source) {
   return docs.length;
 }
 
-app.post("/upload", async (req, res) => {
+app.post("/upload", uploadLimiter, async (req, res) => {
   try {
     const { text } = req.body;
     if (typeof text !== "string" || text.trim() === "") {
@@ -93,7 +109,7 @@ app.post("/upload", async (req, res) => {
   }
 });
 
-app.post("/ask", async (req, res) => {
+app.post("/ask", askLimiter, async (req, res) => {
   try {
     const { question, topK, source } = req.body;
     if (topK !== undefined && (!Number.isInteger(topK) || topK <= 0)) {
@@ -161,48 +177,53 @@ Question: ${question}`;
   }
 });
 
-app.post("/upload-file", upload.single("file"), async (req, res) => {
-  try {
-    const file = req.file;
-    if (!file) {
-      return res.status(400).json({ error: "Please choose a file" });
-    }
-
-    // 2. Is it a type we accept?
-    const types = ["text/plain", "application/pdf"];
-    if (!types.includes(file.mimetype)) {
-      return res.status(415).json({ error: "Please upload text file only." });
-    }
-
-    let text;
-
-    if (file.mimetype === "application/pdf") {
-      const parser = new PDFParse({ data: file.buffer }); // before try → both rooms can see it
-
-      try {
-        const result = await parser.getText({ pageJoiner: "" });
-        text = result.text; // fill the outside box
-      } finally {
-        await parser.destroy(); // runs no matter what
+app.post(
+  "/upload-file",
+  uploadLimiter,
+  upload.single("file"),
+  async (req, res) => {
+    try {
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ error: "Please choose a file" });
       }
-    } else {
-      text = req.file.buffer.toString("utf8");
-    }
 
-    if (text.trim() === "") {
-      return res.status(400).json({ error: "The file is empty" });
+      // 2. Is it a type we accept?
+      const types = ["text/plain", "application/pdf"];
+      if (!types.includes(file.mimetype)) {
+        return res.status(415).json({ error: "Please upload text file only." });
+      }
+
+      let text;
+
+      if (file.mimetype === "application/pdf") {
+        const parser = new PDFParse({ data: file.buffer }); // before try → both rooms can see it
+
+        try {
+          const result = await parser.getText({ pageJoiner: "" });
+          text = result.text; // fill the outside box
+        } finally {
+          await parser.destroy(); // runs no matter what
+        }
+      } else {
+        text = req.file.buffer.toString("utf8");
+      }
+
+      if (text.trim() === "") {
+        return res.status(400).json({ error: "The file is empty" });
+      }
+      const count = await storeDocument(text, file.originalname);
+      res.json({
+        message: "Document stored",
+        chunks: count,
+        file: req.file.originalname,
+      });
+    } catch (err) {
+      console.log("error", err);
+      res.status(500).json({ error: "Failed to store document" });
     }
-    const count = await storeDocument(text, file.originalname);
-    res.json({
-      message: "Document stored",
-      chunks: count,
-      file: req.file.originalname,
-    });
-  } catch (err) {
-    console.log("error", err);
-    res.status(500).json({ error: "Failed to store document" });
-  }
-});
+  },
+);
 
 app.get("/documents", async (req, res) => {
   try {
